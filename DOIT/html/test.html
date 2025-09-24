@@ -1,0 +1,301 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>To-Do List Enhanced with Login Verification</title>
+  <style>
+    body { margin:0;font-family:sans-serif;display:flex;height:100vh;overflow:hidden;background:#f4f4f4; }
+    .sidebar { width:280px;background:#f3f3f3;padding:20px;border-right:1px solid #ddd;display:flex;flex-direction:column; }
+    .sidebar h2 { font-size:20px;margin-bottom:20px; }
+    .profile { text-align:center;margin-bottom:20px;position:relative; }
+    .profile img { width:60px;height:60px;border-radius:50%;object-fit:cover;cursor:pointer; }
+    .profile-info { font-size:14px;margin-top:10px; }
+    .logout-btn {background:#db4c3f;color:#fff;border:none;padding:6px 12px;border-radius:6px;cursor:pointer;}
+    .menu {flex:1;display:flex;flex-direction:column;gap:10px;}
+    .menu-item {padding:5px;border-radius:6px;cursor:pointer;}
+    .menu-item:hover,.menu-item.active {background:#ddd;}
+    .add-list-bar { display:flex;gap:5px;margin-top:10px; }
+    .add-list-bar input { flex:1;padding:5px;border:1px solid #ccc;border-radius:6px;}
+    .add-list-bar button { background:#db4c3f;color:#fff;border:none;padding:5px 10px;border-radius:6px;cursor:pointer;}
+    .delete-list {float:right;color:red;margin-left:5px;cursor:pointer;}
+    .context-menu {
+      position:absolute;
+      background:white;
+      border:1px solid #ccc;
+      box-shadow:0 2px 5px rgba(0,0,0,0.2);
+      padding:5px 0;
+      border-radius:6px;
+      display:none;
+      z-index:999;
+    }
+    .context-menu div {
+      padding:5px 10px;
+      cursor:pointer;
+    }
+    .context-menu div:hover {background:#eee;}
+    .content {flex:1;background:#db4c3f;padding:20px;display:flex;flex-direction:column;position:relative;}
+    .content-header { font-size:24px;color:#fff;display:flex;align-items:center;gap:10px;}
+    #progress-bar {font-size:14px;color:#fff;margin-top:5px;}
+    #search-input {margin:10px 0;padding:5px;border-radius:6px;border:none;width:100%;}
+    .task-list {flex:1;overflow:auto;}
+    .task {background:#fff;padding:10px;margin-bottom:10px;border-radius:6px;}
+    .task-right {display:flex;gap:5px;justify-content:flex-end;}
+    .task-right button {border:none;cursor:pointer;background:none;}
+    .add-task-bar {position:absolute;bottom:20px;left:20px;right:20px;background:#fff;padding:10px;border-radius:6px;display:flex;gap:5px;flex-wrap:wrap;}
+    .add-task-bar input {flex:1;padding:5px;border:1px solid #ccc;border-radius:6px;}
+    .add-task-bar button {background:#db4c3f;color:#fff;border:none;padding:5px 10px;border-radius:6px;}
+    .login-overlay {
+      position:fixed;
+      top:0;left:0;right:0;bottom:0;
+      background:rgba(0,0,0,0.5);
+      display:flex;
+      justify-content:center;
+      align-items:center;
+      z-index:9999;
+    }
+    .login-box {
+      background:white;
+      padding:20px;
+      border-radius:10px;
+      text-align:center;
+    }
+    .login-box input {
+      width:100%;
+      margin:10px 0;
+      padding:10px;
+      border-radius:6px;
+      border:1px solid #ccc;
+    }
+    .login-box button {
+      background:#db4c3f;
+      color:white;
+      border:none;
+      padding:10px 20px;
+      border-radius:6px;
+      cursor:pointer;
+    }
+  </style>
+</head>
+<body>
+
+  <div class="login-overlay" id="login-overlay">
+    <div class="login-box">
+      <h2>Login</h2>
+      <input type="text" id="username" placeholder="Enter your name">
+      <input type="email" id="email" placeholder="Enter your email">
+      <input type="file" id="login-pic" accept="image/*">
+      <button onclick="login()">Login</button>
+    </div>
+  </div>
+
+  <div class="sidebar">
+    <h2>Shubham To Do</h2>
+    <div class="profile">
+      <img src="https://i.pravatar.cc/100" id="profile-picture">
+      <div class="profile-info" id="profile-info">User<br>user@example.com</div>
+      <button class="logout-btn" onclick="logout()">Logout</button>
+    </div>
+    <div class="menu" id="menu">
+      <div class="menu-item active" data-list="My Day">🌞 My Day</div>
+      <div class="menu-item" data-list="Important">⭐ Important</div>
+      <div class="menu-item" data-list="Planned">📅 Planned</div>
+      <div class="menu-item" data-list="All">🔄 All</div>
+      <div class="menu-item" data-list="Completed">✅ Completed</div>
+    </div>
+    <div class="add-list-bar">
+      <input type="text" id="new-list-name" placeholder="New list name">
+      <button onclick="addCustomList()">Add</button>
+    </div>
+  </div>
+
+  <div class="content">
+    <div class="content-header">
+      <span id="list-title">🌞 My Day</span>
+    </div>
+    <div id="progress-bar"></div>
+    <input type="text" id="search-input" placeholder="Search tasks...">
+    <div class="task-list" id="task-list"></div>
+    <div class="add-task-bar">
+      <input type="text" id="task-input" placeholder="Task">
+      <input type="text" id="note-input" placeholder="Note">
+      <input type="date" id="due-date-input">
+      <input type="time" id="reminder-time-input">
+      <input type="text" id="location-input" placeholder="Location">
+      <button onclick="addTask()">Add</button>
+    </div>
+  </div>
+
+  <div class="context-menu" id="pic-menu">
+    <div onclick="triggerPicUpload()">Change Photo</div>
+    <div onclick="deletePhoto()">Delete Photo</div>
+  </div>
+
+  <input type="file" id="pic-upload" accept="image/*" style="display:none;">
+
+  <script>
+    const taskData = JSON.parse(localStorage.getItem('taskData') || '{}') || {};
+    const defaultLists = ["My Day","Important","Planned","All","Completed"];
+    defaultLists.forEach(l => taskData[l] ??= []);
+    let currentList = "My Day";
+    function saveData(){ localStorage.setItem('taskData',JSON.stringify(taskData)); }
+
+    function updateTaskList(){
+      const tasks = taskData[currentList] || [];
+      const search = document.getElementById('search-input').value.toLowerCase();
+      const filtered = tasks.filter(t=>t.title.toLowerCase().includes(search));
+      document.getElementById('task-list').innerHTML = filtered.map((t,i)=>`
+        <div class="task">
+          <div><strong>${t.title}</strong></div>
+          ${t.note?`<div>${t.note}</div>`:''}
+          ${t.due?`<div>Due: ${t.due}</div>`:''}
+          ${t.reminder?`<div>Reminder: ${t.reminder}</div>`:''}
+          ${t.location?`<div>📍 ${t.location}</div>`:''}
+          <div class="task-right">
+            <button onclick="done(${i})">✔️</button>
+            <button onclick="edit(${i})">✏️</button>
+            <button onclick="del(${i})">&times;</button>
+          </div>
+        </div>
+      `).join("");
+      const doneCount = taskData["Completed"].length;
+      let totalPending = 0;
+      Object.keys(taskData).forEach(k=>{
+        if(!["Completed","All"].includes(k)) totalPending+=taskData[k].length;
+      });
+      document.getElementById('progress-bar').textContent = `✅ ${doneCount} done, ${totalPending} pending`;
+    }
+    function addTask(){
+      const title = document.getElementById('task-input').value.trim();
+      const note = document.getElementById('note-input').value.trim();
+      const due = document.getElementById('due-date-input').value;
+      const reminder = document.getElementById('reminder-time-input').value;
+      const loc = document.getElementById('location-input').value.trim();
+      if(!title){alert("Enter task!");return;}
+      const obj = {title,note,due,reminder,location:loc};
+      taskData[currentList].push(obj);
+      if(!taskData["All"].includes(obj)) taskData["All"].push(obj);
+      saveData();
+      updateTaskList();
+      ["task-input","note-input","due-date-input","reminder-time-input","location-input"].forEach(id=>document.getElementById(id).value="");
+    }
+    function done(i){
+      const task = taskData[currentList][i];
+      taskData["Completed"].push(task);
+      taskData[currentList].splice(i,1);
+      saveData();
+      updateTaskList();
+    }
+    function del(i){
+      taskData[currentList].splice(i,1);
+      saveData();
+      updateTaskList();
+    }
+    function edit(i){
+      const t=taskData[currentList][i];
+      const newTitle=prompt("Edit title",t.title);
+      if(newTitle) { t.title=newTitle; saveData(); updateTaskList(); }
+    }
+
+    document.getElementById('menu').addEventListener('click',e=>{
+      if(e.target.classList.contains('menu-item')){
+        document.querySelectorAll('.menu-item').forEach(m=>m.classList.remove('active'));
+        e.target.classList.add('active');
+        currentList=e.target.dataset.list;
+        document.getElementById('list-title').textContent=e.target.textContent;
+        updateTaskList();
+      }
+    });
+
+    function addCustomList(){
+      const name = document.getElementById('new-list-name').value.trim();
+      if(!name){alert("Name?");return;}
+      if(taskData[name]){alert("List exists!");return;}
+      taskData[name]=[];
+      saveData();
+      const div = document.createElement("div");
+      div.className="menu-item";
+      div.dataset.list=name;
+      div.innerHTML = `📝 ${name}<span class="delete-list" onclick="deleteList(event,'${name}')">🗑</span>`;
+      div.addEventListener("click",()=>{
+        document.querySelectorAll('.menu-item').forEach(m=>m.classList.remove('active'));
+        div.classList.add('active');
+        currentList=name;   
+        document.getElementById('list-title').textContent=`📝 ${name}`;
+        updateTaskList();
+      });
+      document.getElementById('menu').appendChild(div);
+      document.getElementById('new-list-name').value="";
+    }
+    function deleteList(e,name){
+      e.stopPropagation();
+      if(confirm(`Delete list ${name}?`)){
+        delete taskData[name];
+        saveData();
+        location.reload();
+      }
+    }
+
+    const pic = document.getElementById('profile-picture');
+    const menu = document.getElementById('pic-menu');
+    pic.addEventListener('contextmenu',e=>{
+      e.preventDefault();
+      menu.style.display='block';
+      menu.style.left=e.pageX+"px";
+      menu.style.top=e.pageY+"px";
+    });
+    document.body.addEventListener('click',()=>{ menu.style.display='none'; });
+    function triggerPicUpload(){ document.getElementById('pic-upload').click(); }
+    document.getElementById('pic-upload').addEventListener('change',e=>{
+      const file=e.target.files[0];
+      if(file){
+        const r=new FileReader();
+        r.onload=ev=>{
+          pic.src=ev.target.result;
+          localStorage.setItem('profilePic',ev.target.result);
+        }
+        r.readAsDataURL(file);
+      }
+    });
+    function deletePhoto(){
+      localStorage.removeItem('profilePic');
+      pic.src="https://i.pravatar.cc/100";
+    }
+
+    function login(){
+      const user=document.getElementById('username').value.trim();
+      const email=document.getElementById('email').value.trim();
+      const file=document.getElementById('login-pic').files[0];
+      if(user.length<3){alert("Name must be at least 3 letters");return;}
+      if(!email.includes('@') || !email.includes('.')){alert("Invalid email");return;}
+      localStorage.setItem('userName',user);
+      localStorage.setItem('userEmail',email);
+      if(file){
+        const r=new FileReader();
+        r.onload=ev=>{
+          localStorage.setItem('profilePic',ev.target.result);
+          pic.src=ev.target.result;
+        }
+        r.readAsDataURL(file);
+      }
+      document.getElementById('profile-info').innerHTML=`${user}<br>${email}`;
+      document.getElementById('login-overlay').style.display="none";
+    }
+    function logout(){
+      localStorage.clear();
+      location.reload();
+    }
+
+    const user = localStorage.getItem('userName');
+    const email = localStorage.getItem('userEmail');
+    if(user&&email){
+      document.getElementById('profile-info').innerHTML=`${user}<br>${email}`;
+      document.getElementById('login-overlay').style.display="none";
+    }
+    const savedPic = localStorage.getItem('profilePic');
+    if(savedPic) pic.src = savedPic;
+
+    updateTaskList();
+  </script>
+</body>
+</html>
